@@ -17,7 +17,7 @@ import (
 
 func main() {
 	// Load environment variables from .env file
-	if err := godotenv.Load("../../.env"); err != nil {
+	if err := godotenv.Load(".env"); err != nil {
 		log.Fatalf("Error loading .env file: %s", err)
 	}
 
@@ -38,10 +38,15 @@ func main() {
 	// Initialize handlers
 	prodRepo := models.NewProductsRepository(db)
 	cat := catalog.NewCatalogHandler(prodRepo)
+	categoryRepo := models.NewCategoryRepository(db)
+	categoryHandler := catalog.NewCategoryHandler(categoryRepo)
 
 	// Set up routing
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /catalog", cat.HandleGet)
+	mux.HandleFunc("GET /catalog/{code}", cat.HandleGetByCode)
+	mux.HandleFunc("GET /categories", categoryHandler.HandleList)
+	mux.HandleFunc("POST /categories", categoryHandler.HandleCreate)
 
 	// Set up the HTTP server
 	srv := &http.Server{
