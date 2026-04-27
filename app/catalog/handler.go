@@ -1,9 +1,10 @@
 package catalog
 
 import (
-	"encoding/json"
 	"net/http"
 
+	"github.com/mytheresa/go-hiring-challenge/app/api"
+	"github.com/mytheresa/go-hiring-challenge/dto"
 	"github.com/mytheresa/go-hiring-challenge/models"
 )
 
@@ -17,40 +18,42 @@ type Product struct {
 }
 
 type CatalogHandler struct {
-	repo *models.ProductsRepository
+	repo models.ProductsRepository
 }
 
-func NewCatalogHandler(r *models.ProductsRepository) *CatalogHandler {
+func NewCatalogHandler(r models.ProductsRepository) *CatalogHandler {
 	return &CatalogHandler{
 		repo: r,
 	}
 }
 
 func (h *CatalogHandler) HandleGet(w http.ResponseWriter, r *http.Request) {
-	res, err := h.repo.GetAllProducts()
+	f := h.parseQueryParams(r)
+
+	products, total, err := h.repo.GetAllProducts(f.Offset, f.Limit, f.Category, f.MaxPrice)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		api.ErrorResponse(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	// Map response
-	products := make([]Product, len(res))
-	for i, p := range res {
-		products[i] = Product{
-			Code:  p.Code,
-			Price: p.Price.InexactFloat64(),
-		}
-	}
-
-	// Return the products as a JSON response
-	w.Header().Set("Content-Type", "application/json")
-
-	response := Response{
+	catalogProducts := dto.CatalogProducts{
+		Total:    total,
 		Products: products,
 	}
 
-	if err := json.NewEncoder(w).Encode(response); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+	api.OKResponse(w, catalogProducts)
+}
+
+func (h *CatalogHandler) HandleGetByCode(w http.ResponseWriter, r *http.Request) {
+	query := h.parsePathParams(r)
+
+	product, err := h.repo.GetProductByCode(query["code"])
+	if err != nil {
+		api.ErrorResponse(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+
+	product.ApplyPriceInheritance()
+
+	api.OKResponse(w, product)
 }
